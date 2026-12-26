@@ -19,9 +19,6 @@
     "typescript": "^5.7.2",
     "yaml": "^2.8.2"
   },
-  "optionalDependencies": {
-    "mysql2": "^3.11.0"
-  },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.12",
     "@types/node": "^22.10.0",
