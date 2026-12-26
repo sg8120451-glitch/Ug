@@ -1,0 +1,73 @@
+name: Omni Archive CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'omni-v1.0.0.zip'
+      - '.github/workflows/omni-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate and extract Omni archive
+        shell: bash
+        run: |
+          test -f omni-v1.0.0.zip || { echo "::error::omni-v1.0.0.zip was not found"; exit 1; }
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, BadZipFile
+
+          archive = Path("omni-v1.0.0.zip")
+          target = Path("omni-source").resolve()
+          try:
+              with ZipFile(archive) as zf:
+                  for item in zf.infolist():
+                      destination = (target / item.filename).resolve()
+                      if destination != target and target not in destination.parents:
+                          raise SystemExit(f"Unsafe path in archive: {item.filename}")
+                  zf.extractall(target)
+          except BadZipFile:
+              raise SystemExit("The uploaded ZIP is invalid or corrupted.")
+          print("Archive extracted successfully.")
+          PY
+          echo "Archive contents:"
+          find omni-source -maxdepth 3 -type f | sort | head -200
+
+      - name: Set up Node.js
+        if: hashFiles('omni-source/**/package.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: ''
+
+      - name: Install dependencies and run available tests
+        if: hashFiles('omni-source/**/package.json') != ''
+        shell: bash
+        run: |
+          PACKAGE="$(find omni-source -name package.json -not -path '*/node_modules/*' -print -quit)"
+          PROJECT_DIR="$(dirname "$PACKAGE")"
+          echo "Using Node project: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+          if node -e "process.exit(require('./package.json').scripts?.test ? 0 : 1)"; then
+            npm test -- --runInBand
+          else
+            echo "No test script is defined; dependency installation completed."
+          fi
+
+      - name: Report archive type
+        if: hashFiles('omni-source/**/package.json') == ''
+        run: echo "ZIP validated and extracted. No Node.js package.json was found; source-specific tests were skipped."
