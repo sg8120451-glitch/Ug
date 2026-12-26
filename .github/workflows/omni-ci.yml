@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   inspect-and-test:
@@ -18,29 +18,58 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Validate and extract Omni archive
+      - name: Validate and safely extract Omni archive
         shell: bash
         run: |
           test -f omni-v1.0.0.zip || { echo "::error::omni-v1.0.0.zip was not found"; exit 1; }
           python3 - <<'PY'
-          from pathlib import Path
+          from pathlib import Path, PurePosixPath
           from zipfile import ZipFile, BadZipFile
 
           archive = Path("omni-v1.0.0.zip")
           target = Path("omni-source").resolve()
+          blocked_dirs = {"node_modules", ".git", "__pycache__", ".cache"}
+          blocked_names = {".env", ".env.local", ".env.production", "id_rsa", "id_ed25519"}
+          blocked_suffixes = {".sqlite", ".sqlite3", ".db", ".pem", ".key", ".p12", ".pfx"}
+
           try:
               with ZipFile(archive) as zf:
                   for item in zf.infolist():
-                      destination = (target / item.filename).resolve()
+                      name = item.filename
+                      relative = PurePosixPath(name)
+                      destination = (target / name).resolve()
                       if destination != target and target not in destination.parents:
-                          raise SystemExit(f"Unsafe path in archive: {item.filename}")
-                  zf.extractall(target)
+                          raise SystemExit(f"Unsafe path in archive: {name}")
+                      parts = set(relative.parts)
+                      basename = relative.name.lower()
+                      if parts & blocked_dirs or basename in blocked_names or basename.startswith(".env.") or Path(basename).suffix in blocked_suffixes:
+                          print(f"Skipping sensitive/generated path: {name}")
+                          continue
+                      if item.is_dir():
+                          continue
+                      output = destination
+                      output.parent.mkdir(parents=True, exist_ok=True)
+                      with zf.open(item) as source, output.open("wb") as dest:
+                          dest.write(source.read())
           except BadZipFile:
               raise SystemExit("The uploaded ZIP is invalid or corrupted.")
-          print("Archive extracted successfully.")
+          print("Archive validated and safely extracted.")
           PY
-          echo "Archive contents:"
-          find omni-source -maxdepth 3 -type f | sort | head -200
+          echo "Extracted files:"
+          find omni-source -maxdepth 4 -type f | sort | head -300
+
+      - name: Publish extracted source to repository
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add omni-source/
+          if git diff --cached --quiet; then
+            echo "No extracted source changes to publish."
+          else
+            git commit -m "Extract Omni v1.0.0 source for inspection"
+            git push
+          fi
 
       - name: Set up Node.js
         if: hashFiles('omni-source/**/package.json') != ''
@@ -63,7 +92,7 @@ jobs:
             npm install
           fi
           if node -e "process.exit(require('./package.json').scripts?.test ? 0 : 1)"; then
-            npm test -- --runInBand
+            npm test
           else
             echo "No test script is defined; dependency installation completed."
           fi
