@@ -1,0 +1,1 @@
+{"version":3,"file":"BotConfigManager.d.ts","sourceRoot":"","sources":["../../src/config/BotConfigManager.ts"],"names":[],"mappings":"AAGA,OAAO,KAAK,EAAE,SAAS,EAAE,MAAM,iBAAiB,CAAC;AA+BjD,qBAAa,gBAAgB;IAC3B,OAAO,CAAC,QAAQ,CAAC,UAAU,CAAS;gBAExB,WAAW,EAAE,MAAM;IAI/B,IAAI,IAAI,SAAS;IA4BjB,OAAO,CAAC,aAAa;CAMtB"}

@@ -1,0 +1,33 @@
+Omni - Installation Guide
+
+Requirements:
+  - Node.js 20 or higher
+  - pnpm (npm install -g pnpm)
+
+Steps:
+
+1. Extract the zip to a folder
+
+2. Install dependencies:
+   pnpm install
+
+3. Copy .env.example to .env:
+   cp .env.example .env
+
+4. Edit .env with your bot token and client ID:
+   DISCORD_TOKEN=your-bot-token-here
+   DISCORD_CLIENT_ID=your-client-id-here
+
+5. Start the bot:
+   omni start
+
+Optional:
+
+  Development mode (auto-reload):
+    omni start --dev
+
+  MySQL instead of SQLite:
+    Uncomment and fill in the MySQL variables in .env
+
+  Documentation:
+    https://docs.marshall.dev/omni/
