@@ -104,6 +104,12 @@ jobs:
         working-directory: omni-source/omni-v1.0.0
         run: pnpm install --no-frozen-lockfile
 
+      - name: Clean generated output and build Omni workspaces
+        working-directory: omni-source/omni-v1.0.0
+        run: |
+          rm -rf packages/core/dist packages/cli/dist
+          pnpm build
+
       - name: Commit updated pnpm lockfile
         shell: bash
         run: |
@@ -117,8 +123,3 @@ jobs:
             git push
           fi
 
-      - name: Clean generated output and build Omni workspaces
-        working-directory: omni-source/omni-v1.0.0
-        run: |
-          rm -rf packages/core/dist packages/cli/dist
-          pnpm build
