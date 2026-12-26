@@ -1,13 +1,8 @@
-export type DatabaseDriver = 'sqlite' | 'mysql';
+export type DatabaseDriver = 'sqlite';
 export interface DatabaseConfig {
     driver: DatabaseDriver;
-    /** Path to the .db file's parent directory (SQLite). Always set. */
+    /** Project root; SQLite is stored in <rootDir>/data/omni.db. */
     rootDir: string;
-    host?: string;
-    port?: number;
-    user?: string;
-    password?: string;
-    name?: string;
 }
 export interface OmniConfig {
     token: string;

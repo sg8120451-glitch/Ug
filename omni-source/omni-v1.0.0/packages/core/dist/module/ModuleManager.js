@@ -6,22 +6,12 @@ const schema_1 = require("../database/schema");
 class ModuleManager {
     db;
     logger;
-    constructor(db, logger) {
-        this.db = db;
-        this.logger = logger;
-    }
-    get table() {
-        return (0, schema_1.getCoreSchema)(this.db.driver).disabledModules;
-    }
-    get drizzle() {
-        return this.db.getDb();
-    }
+    constructor(db, logger) { this.db = db; this.logger = logger; }
+    get table() { return (0, schema_1.getCoreSchema)().disabledModules; }
+    get drizzle() { return this.db.getDb(); }
     async isEnabled(guildId, addonId) {
-        const t = this.table;
-        const rows = await this.drizzle
-            .select()
-            .from(t)
-            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(t.guildId, guildId), (0, drizzle_orm_1.eq)(t.addonId, addonId)));
+        const table = this.table;
+        const rows = await this.drizzle.select().from(table).where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(table.guildId, guildId), (0, drizzle_orm_1.eq)(table.addonId, addonId)));
         return rows.length === 0;
     }
     async disable(guildId, addonId) {
@@ -31,19 +21,14 @@ class ModuleManager {
         this.logger.info(`Disabled module "${addonId}" in guild ${guildId}`);
     }
     async enable(guildId, addonId) {
-        const t = this.table;
-        await this.drizzle
-            .delete(t)
-            .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(t.guildId, guildId), (0, drizzle_orm_1.eq)(t.addonId, addonId)));
+        const table = this.table;
+        await this.drizzle.delete(table).where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(table.guildId, guildId), (0, drizzle_orm_1.eq)(table.addonId, addonId)));
         this.logger.info(`Enabled module "${addonId}" in guild ${guildId}`);
     }
     async getDisabledModules(guildId) {
-        const t = this.table;
-        const rows = await this.drizzle
-            .select({ addonId: t.addonId })
-            .from(t)
-            .where((0, drizzle_orm_1.eq)(t.guildId, guildId));
-        return rows.map((r) => r.addonId);
+        const table = this.table;
+        const rows = await this.drizzle.select({ addonId: table.addonId }).from(table).where((0, drizzle_orm_1.eq)(table.guildId, guildId));
+        return rows.map((row) => row.addonId);
     }
 }
 exports.ModuleManager = ModuleManager;

@@ -20,5 +20,5 @@ exports.permissions = (0, sqlite_core_1.sqliteTable)('permissions', {
 exports.disabledModules = (0, sqlite_core_1.sqliteTable)('disabled_modules', {
     guildId: (0, sqlite_core_1.text)('guild_id').notNull(),
     addonId: (0, sqlite_core_1.text)('addon_id').notNull(),
-});
+}, (table) => [(0, sqlite_core_1.primaryKey)({ columns: [table.guildId, table.addonId] })]);
 //# sourceMappingURL=schema.sqlite.js.map

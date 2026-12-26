@@ -43,7 +43,6 @@ const better_sqlite3_1 = __importDefault(require("better-sqlite3"));
 const better_sqlite3_2 = require("drizzle-orm/better-sqlite3");
 class DatabaseManager {
     sqlite = null;
-    mysqlPool = null;
     db = null;
     config;
     logger;
@@ -51,28 +50,19 @@ class DatabaseManager {
         this.config = config;
         this.logger = logger;
     }
-    get driver() {
-        return this.config.driver;
-    }
+    get driver() { return 'sqlite'; }
     async connect() {
-        if (this.config.driver === 'mysql') {
-            await this.connectMySQL();
-        }
-        else {
-            this.connectSQLite();
-        }
-        await this.createCoreTables();
+        this.connectSQLite();
+        this.createCoreTables();
     }
     getDb() {
-        if (!this.db) {
+        if (!this.db)
             throw new Error('DatabaseManager.connect() must be called before getDb().');
-        }
         return this.db;
     }
     getRawSqlite() {
-        if (!this.sqlite) {
-            throw new Error('Not using SQLite or not connected.');
-        }
+        if (!this.sqlite)
+            throw new Error('SQLite is not connected.');
         return this.sqlite;
     }
     async close() {
@@ -81,19 +71,11 @@ class DatabaseManager {
             this.sqlite.close();
             this.sqlite = null;
         }
-        if (this.mysqlPool) {
-            this.logger.info('Closing MySQL connection pool');
-            await this.mysqlPool.end();
-            this.mysqlPool = null;
-        }
         this.db = null;
     }
     connectSQLite() {
         const dbPath = path.resolve(this.config.rootDir, 'data', 'omni.db');
-        const dataDir = path.dirname(dbPath);
-        if (!fs.existsSync(dataDir)) {
-            fs.mkdirSync(dataDir, { recursive: true });
-        }
+        fs.mkdirSync(path.dirname(dbPath), { recursive: true });
         this.logger.info(`Opening SQLite database at ${dbPath}`);
         this.sqlite = new better_sqlite3_1.default(dbPath);
         this.sqlite.pragma('journal_mode = WAL');
@@ -101,97 +83,31 @@ class DatabaseManager {
         this.db = (0, better_sqlite3_2.drizzle)(this.sqlite);
         this.logger.info('SQLite connected (WAL mode enabled)');
     }
-    async connectMySQL() {
-        let mysql2;
-        try {
-            mysql2 = require('mysql2/promise');
-        }
-        catch {
-            throw new Error('MySQL driver selected but "mysql2" package is not installed.\n' +
-                'Install it with: pnpm add mysql2\n' +
-                'Or switch to SQLite by setting OMNI_DB_DRIVER=sqlite in your .env file.');
-        }
-        const { host = 'localhost', port = 3306, user = 'omni', password = '', name = 'omni' } = this.config;
-        this.logger.info(`Connecting to MySQL at ${host}:${port}/${name}`);
-        this.mysqlPool = await mysql2.createPool({
-            host,
-            port,
-            user,
-            password,
-            database: name,
-            waitForConnections: true,
-            connectionLimit: 10,
-        });
-        const conn = await this.mysqlPool.getConnection();
-        conn.release();
-        const { drizzle: drizzleMysql } = require('drizzle-orm/mysql2');
-        this.db = drizzleMysql(this.mysqlPool);
-        this.logger.info('MySQL connected');
-    }
-    async createCoreTables() {
-        if (this.config.driver === 'mysql') {
-            await this.createCoreTablesMySQL();
-        }
-        else {
-            this.createCoreTablesSQLite();
-        }
-        this.logger.debug('Core tables ensured');
-    }
-    createCoreTablesSQLite() {
+    createCoreTables() {
         if (!this.sqlite)
             return;
         this.sqlite.exec(`
       CREATE TABLE IF NOT EXISTS addon_registry (
-        id          INTEGER PRIMARY KEY AUTOINCREMENT,
-        name        TEXT    NOT NULL UNIQUE,
-        version     TEXT    NOT NULL,
-        state       TEXT    NOT NULL CHECK(state IN ('DISCOVERED','COMPILED','LOADED','ENABLED','DISABLED','FAILED')),
-        loaded_at   TEXT    NOT NULL
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        version TEXT NOT NULL,
+        state TEXT NOT NULL CHECK(state IN ('DISCOVERED','COMPILED','LOADED','ENABLED','DISABLED','FAILED')),
+        loaded_at TEXT NOT NULL
       );
-
       CREATE TABLE IF NOT EXISTS permissions (
-        id              INTEGER PRIMARY KEY AUTOINCREMENT,
-        guild_id        TEXT    NOT NULL,
-        role_id         TEXT    NOT NULL,
-        permission_node TEXT    NOT NULL,
-        granted         INTEGER NOT NULL CHECK(granted IN (0, 1))
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        guild_id TEXT NOT NULL,
+        role_id TEXT NOT NULL,
+        permission_node TEXT NOT NULL,
+        granted INTEGER NOT NULL CHECK(granted IN (0, 1))
       );
-
       CREATE TABLE IF NOT EXISTS disabled_modules (
-        guild_id  TEXT NOT NULL,
-        addon_id  TEXT NOT NULL,
+        guild_id TEXT NOT NULL,
+        addon_id TEXT NOT NULL,
         PRIMARY KEY(guild_id, addon_id)
       );
     `);
-    }
-    async createCoreTablesMySQL() {
-        if (!this.mysqlPool)
-            return;
-        await this.mysqlPool.execute(`
-      CREATE TABLE IF NOT EXISTS addon_registry (
-        id          INT AUTO_INCREMENT PRIMARY KEY,
-        name        VARCHAR(255) NOT NULL UNIQUE,
-        version     VARCHAR(255) NOT NULL,
-        state       VARCHAR(50)  NOT NULL,
-        loaded_at   VARCHAR(255) NOT NULL
-      )
-    `);
-        await this.mysqlPool.execute(`
-      CREATE TABLE IF NOT EXISTS permissions (
-        id              INT AUTO_INCREMENT PRIMARY KEY,
-        guild_id        VARCHAR(255) NOT NULL,
-        role_id         VARCHAR(255) NOT NULL,
-        permission_node VARCHAR(255) NOT NULL,
-        granted         BOOLEAN      NOT NULL
-      )
-    `);
-        await this.mysqlPool.execute(`
-      CREATE TABLE IF NOT EXISTS disabled_modules (
-        guild_id  VARCHAR(255) NOT NULL,
-        addon_id  VARCHAR(255) NOT NULL,
-        PRIMARY KEY(guild_id, addon_id)
-      )
-    `);
+        this.logger.debug('Core SQLite tables ensured');
     }
 }
 exports.DatabaseManager = DatabaseManager;

@@ -49,45 +49,27 @@ class ConfigManager {
             missing.push('OMNI_TOKEN (or DISCORD_TOKEN)');
         if (!clientId)
             missing.push('OMNI_CLIENT_ID (or DISCORD_CLIENT_ID)');
-        if (missing.length > 0) {
-            throw new Error(`Missing required environment variables:\n${missing.map((v) => `  - ${v}`).join('\n')}\n\n` +
-                'Create a .env file in the project root or set them in your shell.');
+        if (missing.length) {
+            throw new Error(`Missing required environment variables:\n${missing.map((v) => `  - ${v}`).join('\n')}\n\nCreate a .env file in the project root or set them in your shell.`);
         }
         this.config = {
             token: token,
             clientId: clientId,
             devGuildId,
             logLevel,
-            db: this.parseDatabaseConfig(rootDir),
+            db: { driver: 'sqlite', rootDir },
         };
         return this.config;
     }
     getConfig() {
-        if (!this.config) {
+        if (!this.config)
             throw new Error('ConfigManager.load() must be called before getConfig().');
-        }
         return this.config;
-    }
-    parseDatabaseConfig(rootDir) {
-        const raw = process.env.OMNI_DB_DRIVER?.toLowerCase().trim();
-        const driver = raw === 'mysql' ? 'mysql' : 'sqlite';
-        return {
-            driver,
-            rootDir,
-            host: process.env.OMNI_DB_HOST || 'localhost',
-            port: parseInt(process.env.OMNI_DB_PORT || '3306', 10),
-            user: process.env.OMNI_DB_USER || 'omni',
-            password: process.env.OMNI_DB_PASSWORD || '',
-            name: process.env.OMNI_DB_NAME || 'omni',
-        };
     }
     parseLogLevel(raw) {
         const valid = ['debug', 'info', 'warn', 'error'];
-        const normalised = raw?.toLowerCase().trim();
-        if (normalised && valid.includes(normalised)) {
-            return normalised;
-        }
-        return 'info';
+        const normalized = raw?.toLowerCase().trim();
+        return normalized && valid.includes(normalized) ? normalized : 'info';
     }
 }
 exports.ConfigManager = ConfigManager;

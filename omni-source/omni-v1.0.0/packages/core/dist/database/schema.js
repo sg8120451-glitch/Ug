@@ -36,17 +36,9 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.ADDON_STATES = void 0;
 exports.getCoreSchema = getCoreSchema;
 const sqliteSchema = __importStar(require("./schema.sqlite"));
-const mysqlSchema = __importStar(require("./schema.mysql"));
 var schema_sqlite_1 = require("./schema.sqlite");
 Object.defineProperty(exports, "ADDON_STATES", { enumerable: true, get: function () { return schema_sqlite_1.ADDON_STATES; } });
-function getCoreSchema(driver) {
-    if (driver === 'mysql') {
-        return {
-            addonRegistry: mysqlSchema.addonRegistry,
-            permissions: mysqlSchema.permissions,
-            disabledModules: mysqlSchema.disabledModules,
-        };
-    }
+function getCoreSchema() {
     return {
         addonRegistry: sqliteSchema.addonRegistry,
         permissions: sqliteSchema.permissions,
