@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, primaryKey } from 'drizzle-orm/sqlite-core';
 
 export const ADDON_STATES = ['DISCOVERED', 'COMPILED', 'LOADED', 'ENABLED', 'DISABLED', 'FAILED'] as const;
 
@@ -21,4 +21,4 @@ export const permissions = sqliteTable('permissions', {
 export const disabledModules = sqliteTable('disabled_modules', {
   guildId: text('guild_id').notNull(),
   addonId: text('addon_id').notNull(),
-});
+}, (table) => [primaryKey({ columns: [table.guildId, table.addonId] })]);
