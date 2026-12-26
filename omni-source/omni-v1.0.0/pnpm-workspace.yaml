@@ -1,6 +1,12 @@
 packages:
   - packages/*
 
+# pnpm 10+ build-script approval (needed by pnpm 12 on hosting)
+allowBuilds:
+  better-sqlite3: true
+  esbuild: true
+
+# Compatibility with pnpm 9 used by GitHub Actions
 onlyBuiltDependencies:
   - better-sqlite3
   - esbuild
