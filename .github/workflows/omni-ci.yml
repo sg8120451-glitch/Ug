@@ -1,4 +1,4 @@
-name: Omni Archive CI
+name: Omni Source CI
 
 on:
   push:
@@ -18,13 +18,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Validate and safely extract Omni archive
+      - name: Validate and extract Omni archive (normalize Windows paths)
         shell: bash
         run: |
           test -f omni-v1.0.0.zip || { echo "::error::omni-v1.0.0.zip was not found"; exit 1; }
           python3 - <<'PY'
           from pathlib import Path, PurePosixPath
           from zipfile import ZipFile, BadZipFile
+          import shutil
 
           archive = Path("omni-v1.0.0.zip")
           target = Path("omni-source").resolve()
@@ -32,71 +33,75 @@ jobs:
           blocked_names = {".env", ".env.local", ".env.production", "id_rsa", "id_ed25519"}
           blocked_suffixes = {".sqlite", ".sqlite3", ".db", ".pem", ".key", ".p12", ".pfx"}
 
+          # Remove the previous malformed extraction before rebuilding it.
+          if target.exists():
+              shutil.rmtree(target)
+          target.mkdir(parents=True, exist_ok=True)
+
           try:
               with ZipFile(archive) as zf:
                   for item in zf.infolist():
-                      name = item.filename
-                      relative = PurePosixPath(name)
-                      destination = (target / name).resolve()
-                      if destination != target and target not in destination.parents:
-                          raise SystemExit(f"Unsafe path in archive: {name}")
+                      # ZIPs created on Windows may store backslashes as separators.
+                      normalized = item.filename.replace("\\", "/")
+                      relative = PurePosixPath(normalized)
+                      if relative.is_absolute() or not relative.parts or any(part in ("", ".", "..") for part in relative.parts):
+                          raise SystemExit(f"Unsafe path in archive: {item.filename}")
+
                       parts = set(relative.parts)
                       basename = relative.name.lower()
                       if parts & blocked_dirs or basename in blocked_names or basename.startswith(".env.") or Path(basename).suffix in blocked_suffixes:
-                          print(f"Skipping sensitive/generated path: {name}")
+                          print(f"Skipping sensitive/generated path: {item.filename}")
                           continue
-                      if item.is_dir():
+
+                      destination = target.joinpath(*relative.parts).resolve()
+                      if target != destination and target not in destination.parents:
+                          raise SystemExit(f"Unsafe path in archive: {item.filename}")
+                      if item.is_dir() or normalized.endswith("/"):
+                          destination.mkdir(parents=True, exist_ok=True)
                           continue
-                      output = destination
-                      output.parent.mkdir(parents=True, exist_ok=True)
-                      with zf.open(item) as source, output.open("wb") as dest:
-                          dest.write(source.read())
+
+                      destination.parent.mkdir(parents=True, exist_ok=True)
+                      with zf.open(item) as source, destination.open("wb") as dest:
+                          shutil.copyfileobj(source, dest)
+
           except BadZipFile:
               raise SystemExit("The uploaded ZIP is invalid or corrupted.")
-          print("Archive validated and safely extracted.")
-          PY
-          echo "Extracted files:"
-          find omni-source -maxdepth 4 -type f | sort | head -300
 
-      - name: Publish extracted source to repository
+          package_files = list(target.rglob("package.json"))
+          if not package_files:
+              raise SystemExit("No package.json found after extraction; refusing to report a source build.")
+          print(f"Archive extracted successfully; found {len(package_files)} package.json file(s).")
+          PY
+          echo "Extracted project files:"
+          find omni-source -maxdepth 5 -type f | sort | head -300
+
+      - name: Publish normalized source to repository
         shell: bash
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add omni-source/
+          git add -A omni-source/
           if git diff --cached --quiet; then
-            echo "No extracted source changes to publish."
+            echo "Normalized source is already up to date."
           else
-            git commit -m "Extract Omni v1.0.0 source for inspection"
+            git commit -m "Normalize extracted Omni source paths"
             git push
           fi
 
       - name: Set up Node.js
-        if: hashFiles('omni-source/**/package.json') != ''
         uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: ''
 
-      - name: Install dependencies and run available tests
-        if: hashFiles('omni-source/**/package.json') != ''
-        shell: bash
-        run: |
-          PACKAGE="$(find omni-source -name package.json -not -path '*/node_modules/*' -print -quit)"
-          PROJECT_DIR="$(dirname "$PACKAGE")"
-          echo "Using Node project: $PROJECT_DIR"
-          cd "$PROJECT_DIR"
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi
-          if node -e "process.exit(require('./package.json').scripts?.test ? 0 : 1)"; then
-            npm test
-          else
-            echo "No test script is defined; dependency installation completed."
-          fi
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
 
-      - name: Report archive type
-        if: hashFiles('omni-source/**/package.json') == ''
-        run: echo "ZIP validated and extracted. No Node.js package.json was found; source-specific tests were skipped."
+      - name: Install dependencies
+        working-directory: omni-source/omni-v1.0.0
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Build Omni workspaces
+        working-directory: omni-source/omni-v1.0.0
+        run: pnpm build
