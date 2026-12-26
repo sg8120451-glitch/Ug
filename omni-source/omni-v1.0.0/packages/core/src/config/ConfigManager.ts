@@ -1,6 +1,6 @@
 import * as dotenv from 'dotenv';
 import * as path from 'path';
-import type { OmniConfig } from '../types/config';
+import type { OmniConfig, DatabaseConfig, DatabaseDriver } from '../types/config';
 
 export class ConfigManager {
   private config: OmniConfig | null = null;
@@ -29,7 +29,7 @@ export class ConfigManager {
       clientId: clientId!,
       devGuildId,
       logLevel,
-      db: { driver: 'sqlite', rootDir },
+      db: this.parseDatabaseConfig(rootDir),
     };
 
     return this.config;
@@ -42,10 +42,29 @@ export class ConfigManager {
     return this.config;
   }
 
+  private parseDatabaseConfig(rootDir: string): DatabaseConfig {
+    const raw = process.env.OMNI_DB_DRIVER?.toLowerCase().trim();
+    const driver: DatabaseDriver = raw === 'mysql' ? 'mysql' : 'sqlite';
+
+    return {
+      driver,
+      rootDir,
+      host: process.env.OMNI_DB_HOST || 'localhost',
+      port: parseInt(process.env.OMNI_DB_PORT || '3306', 10),
+      user: process.env.OMNI_DB_USER || 'omni',
+      password: process.env.OMNI_DB_PASSWORD || '',
+      name: process.env.OMNI_DB_NAME || 'omni',
+    };
+  }
+
   private parseLogLevel(raw: string | undefined): OmniConfig['logLevel'] {
     const valid: OmniConfig['logLevel'][] = ['debug', 'info', 'warn', 'error'];
     const normalised = raw?.toLowerCase().trim() as OmniConfig['logLevel'] | undefined;
-    if (normalised && valid.includes(normalised)) return normalised;
+
+    if (normalised && valid.includes(normalised)) {
+      return normalised;
+    }
+
     return 'info';
   }
 }

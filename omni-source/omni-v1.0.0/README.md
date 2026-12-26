@@ -87,7 +87,13 @@ DISCORD_TOKEN=your-bot-token-here
 DISCORD_CLIENT_ID=your-client-id-here
 DISCORD_DEV_GUILD_ID=your-dev-guild-id  # optional, for instant command updates
 
-# Database: SQLite is built in; no database server or extra configuration is required.
+# Optional: use MySQL instead of SQLite
+# OMNI_DB_DRIVER=mysql
+# OMNI_DB_HOST=localhost
+# OMNI_DB_PORT=3306
+# OMNI_DB_USER=omni
+# OMNI_DB_PASSWORD=
+# OMNI_DB_NAME=omni
 ```
 
 ### Run
@@ -173,7 +179,7 @@ Every addon receives a `context` object with:
 | `commands` | Register slash commands |
 | `events` | Listen to Discord events + custom Omni events |
 | `config` | Persistent YAML config with type-safe get/set |
-| `db` | Namespaced database via Drizzle ORM (SQLite) |
+| `db` | Namespaced database via Drizzle ORM (SQLite or MySQL) |
 | `permissions` | Define and check custom permission nodes |
 | `addons` | Expose/consume APIs between addons |
 | `modules` | Check if your addon is enabled in a guild |
